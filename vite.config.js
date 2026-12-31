@@ -45,6 +45,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve('index.html'),
+        cookbook: resolve('cookbook/index.html'),
         perfectStorm: resolve('perfect-storm/index.html'),
         perfectStormExperience: resolve('perfect-storm/experience/index.html'),
         perfectStormSolution: resolve('perfect-storm/solution/index.html'),

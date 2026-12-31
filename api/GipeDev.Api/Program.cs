@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddDataProtection();
 builder.Services.AddDatabaseProvider(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddOptions<TriageOptions>().Bind(builder.Configuration.GetSection("OpenAI"))
