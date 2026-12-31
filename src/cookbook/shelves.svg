@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="224" viewBox="0 0 480 224">
+  <defs>
+    <linearGradient id="binding">
+      <stop stop-opacity=".65"/><stop offset=".14" stop-color="#ffdeab" stop-opacity=".17"/>
+      <stop offset=".32" stop-color="white" stop-opacity=".04"/><stop offset=".8" stop-opacity=".12"/><stop offset="1" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="wood" x2="0" y2="1">
+      <stop stop-color="#ae7140"/><stop offset=".2" stop-color="#542912"/>
+      <stop offset=".65" stop-color="#753d21"/><stop offset=".72" stop-color="#32170f"/><stop offset="1" stop-color="#130e08"/>
+    </linearGradient>
+    <g id="volume">
+      <rect width="40" height="180" rx="4"/>
+      <rect x="4" y="34" width="32" height="48" fill="#100803" opacity=".42"/>
+      <g fill="none" stroke="#dab16b" opacity=".72">
+        <path d="M2 10H38M2 14H38M2 31H38M2 36H38M2 80H38M2 85H38M2 151H38M2 167H38M2 171H38"/>
+        <path d="M10 49H30M8 54H32M11 59H29M16 70H24M20 101L28 118L20 135L12 118Z"/>
+        <circle cx="20" cy="118" r="4"/>
+      </g>
+      <rect width="40" height="180" fill="url(#binding)"/>
+    </g>
+  </defs>
+  <rect width="480" height="224" fill="#1a100b"/>
+  <use xlink:href="#volume" transform="translate(0 24)" fill="#663626"/>
+  <use xlink:href="#volume" transform="translate(40 6) scale(1.25 1.1)" fill="#30463b"/>
+  <use xlink:href="#volume" transform="translate(90 42) scale(.75 .9)" fill="#894424"/>
+  <use xlink:href="#volume" transform="translate(120 42) scale(.75 .9)" fill="#894424"/>
+  <use xlink:href="#volume" transform="translate(150 15) scale(1 1.05)" fill="#65312c"/>
+  <use xlink:href="#volume" transform="translate(190 60) scale(1.25 .8)" fill="#856337"/>
+  <use xlink:href="#volume" transform="translate(240 24) rotate(-1)" fill="#392933"/>
+  <use xlink:href="#volume" transform="translate(284 18) rotate(-12) scale(1.1 1)" fill="#734327"/>
+  <use xlink:href="#volume" transform="translate(366 6) scale(.85 1.1)" fill="#24413b"/>
+  <use xlink:href="#volume" transform="translate(400 6) scale(.85 1.1)" fill="#24413b"/>
+  <use xlink:href="#volume" transform="translate(434 33) scale(1.15 .95)" fill="#732e23"/>
+  <rect y="204" width="480" height="20" fill="url(#wood)"/>
+</svg>

@@ -15,7 +15,7 @@ namespace GipeDev.Api.Data.SqliteMigrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.3");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.4");
 
             modelBuilder.Entity("GipeDev.Api.Models.AsteroidsPilot", b =>
                 {
@@ -70,6 +70,16 @@ namespace GipeDev.Api.Data.SqliteMigrations
                     b.ToTable("asteroids_scores", (string)null);
                 });
 
+            modelBuilder.Entity("GipeDev.Api.Models.BarItem", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("BarItem");
+                });
+
             modelBuilder.Entity("GipeDev.Api.Models.ContactSubmission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -106,6 +116,47 @@ namespace GipeDev.Api.Data.SqliteMigrations
                     b.ToTable("contact_submissions", (string)null);
                 });
 
+            modelBuilder.Entity("GipeDev.Api.Models.VaultFavorite", b =>
+                {
+                    b.Property<string>("Member")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Member", "RecipeId");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("VaultFavorite");
+                });
+
+            modelBuilder.Entity("GipeDev.Api.Models.VaultRecipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("VaultRecipe");
+                });
+
             modelBuilder.Entity("GipeDev.Api.Models.AsteroidsScore", b =>
                 {
                     b.HasOne("GipeDev.Api.Models.AsteroidsPilot", "Pilot")
@@ -115,6 +166,15 @@ namespace GipeDev.Api.Data.SqliteMigrations
                         .IsRequired();
 
                     b.Navigation("Pilot");
+                });
+
+            modelBuilder.Entity("GipeDev.Api.Models.VaultFavorite", b =>
+                {
+                    b.HasOne("GipeDev.Api.Models.VaultRecipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GipeDev.Api.Models.AsteroidsPilot", b =>

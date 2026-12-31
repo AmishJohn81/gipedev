@@ -12,6 +12,12 @@ public class GipeDevDbContext(DbContextOptions options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<VaultRecipe>().Property(r => r.Revision).IsConcurrencyToken();
+        modelBuilder.Entity<BarItem>().HasKey(item => item.Name);
+        modelBuilder.Entity<VaultFavorite>().HasKey(f => new { f.Member, f.RecipeId });
+        modelBuilder.Entity<VaultFavorite>().HasOne<VaultRecipe>().WithMany()
+            .HasForeignKey(f => f.RecipeId).OnDelete(DeleteBehavior.Cascade);
+
         var contact = modelBuilder.Entity<ContactSubmission>();
 
         contact.ToTable("contact_submissions");

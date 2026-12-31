@@ -75,6 +75,16 @@ namespace GipeDev.Api.Data.Migrations
                     b.ToTable("asteroids_scores", (string)null);
                 });
 
+            modelBuilder.Entity("GipeDev.Api.Models.BarItem", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("BarItem");
+                });
+
             modelBuilder.Entity("GipeDev.Api.Models.ContactSubmission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -111,6 +121,47 @@ namespace GipeDev.Api.Data.Migrations
                     b.ToTable("contact_submissions", (string)null);
                 });
 
+            modelBuilder.Entity("GipeDev.Api.Models.VaultFavorite", b =>
+                {
+                    b.Property<string>("Member")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Member", "RecipeId");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("VaultFavorite");
+                });
+
+            modelBuilder.Entity("GipeDev.Api.Models.VaultRecipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("VaultRecipe");
+                });
+
             modelBuilder.Entity("GipeDev.Api.Models.AsteroidsScore", b =>
                 {
                     b.HasOne("GipeDev.Api.Models.AsteroidsPilot", "Pilot")
@@ -120,6 +171,15 @@ namespace GipeDev.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Pilot");
+                });
+
+            modelBuilder.Entity("GipeDev.Api.Models.VaultFavorite", b =>
+                {
+                    b.HasOne("GipeDev.Api.Models.VaultRecipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GipeDev.Api.Models.AsteroidsPilot", b =>

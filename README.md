@@ -2,6 +2,44 @@
 
 The React website for [gipedev.com](https://gipedev.com), built with Vite.
 
+## Sylvia’s Recipe Library
+
+The private cookbook has its own React entry at `/cookbook/`. There is no homepage link.
+Anyone can load the sign-in page. The API checks membership for every recipe, photo,
+favorite, bar and backup request. Missing configuration leaves the library closed.
+
+1. Create a Google Identity Services **Web application** client following
+   [Google’s setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+   Add each frontend origin you use to Authorized JavaScript origins, for example
+   `https://gipedev.com`, `https://www.gipedev.com` and `http://localhost:5173`.
+   If the consent screen is in testing, include family members as test users.
+2. Set `Vault__ClientId` to the Google client ID on the API service and
+   `Vault__Emails` to comma-separated Google account emails. No client secret is needed.
+   For Docker Compose use `GOOGLE_CLIENT_ID` and `VAULT_EMAILS` with
+   `docker compose --env-file .env.local up --build`.
+3. Back up the existing database before deploying. API startup applies the migrations for
+   the configured provider. Deploy the API and rebuild the static site with the existing
+   `VITE_API_BASE_URL`. Share the HTTPS cookbook URL directly with family.
+4. Verify an invited Google account can add a recipe and a different account outside the
+   list cannot get in. To revoke access, remove the email and restart the API.
+   Sessions last up to seven days in the current tab and may expire on server restart.
+
+Everyone invited can read and add recipes and update the shared bar. Only the contributor
+can edit or permanently delete their recipe. Enter each direction on a separate line
+to give it a checkbox. **Uncheck all** resets ingredients and directions together.
+Use consistent ingredient names such as “lime juice” in both
+the bar and the recipe. The **Can make now** filter requires every listed ingredient,
+including garnishes. It ignores quantities. Put optional ingredients in Notes.
+
+**Account → Download backup** exports JSON with recipe cards, embedded JPEGs, shared
+bar inventory and the current member’s favorites. Keep it private. There is no in-app
+import. Use database backups for full recovery including ownership and all members’
+favorites. The older one-time transfer tool does not copy cookbook tables.
+
+Run `node --test src/cookbook/search.test.mjs` and `dotnet run --project api/GipeDev.VaultChecks`
+for search and isolated SQLite API checks. The checks use temporary sessions and do
+not contact Google.
+
 ## Local development
 
 ```bash

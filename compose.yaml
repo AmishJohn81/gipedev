@@ -8,6 +8,8 @@ services:
       OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       OpenAI__Model: ${OPENAI_MODEL:-}
       DatabaseProvider: Sqlite
+      Vault__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Vault__Emails: ${VAULT_EMAILS:-}
       ConnectionStrings__GipeDev: Data Source=/app/data/gipedev.db;Default Timeout=30
     ports:
       - "10000:10000"
