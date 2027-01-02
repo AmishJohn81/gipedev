@@ -97,8 +97,16 @@ async function compress(file) {
   return result
 }
 
+function TotalTime({ minutes }) {
+  const hours = Math.floor(minutes / 60)
+  const remaining = minutes % 60
+  return <div className="total-time"><b>Total time</b> · {minutes
+    ? <time dateTime={`PT${minutes}M`}>{hours} {hours === 1 ? 'hour' : 'hours'} {remaining} {remaining === 1 ? 'minute' : 'minutes'}</time>
+    : 'Not set'}</div>
+}
+
 function Editor({ recipe, names, run }) {
-  const [card, set] = useState(recipe?.card || { name:'', category:'Main dishes', prep:'', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
+  const [card, set] = useState(recipe?.card || { name:'', category:'Main dishes', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
   const [photo, setPhoto] = useState(null)
   const [processing, busy] = useState(false)
   const [error, warn] = useState('')
@@ -107,12 +115,21 @@ function Editor({ recipe, names, run }) {
     <label>{label}<Tag required={required} value={card[key]} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
   function submit(e) {
     e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    const totalMinutes = Number(data.get('hours')) * 60 + Number(data.get('minutes'))
+    if (!Number.isInteger(totalMinutes) || totalMinutes < 1 || totalMinutes > 2147483647) {
+      const minutes = e.currentTarget.elements.minutes
+      minutes.setCustomValidity('Enter a valid total time of at least one minute.')
+      minutes.reportValidity()
+      minutes.setCustomValidity('')
+      return
+    }
     const ingredients = card.ingredients.map(i => ({ ...i, name:i.name.trim() }))
     if (!card.name.trim() || !card.directions.trim() || ingredients.some(i => !i.name)
       || (card.category === 'Cocktails' && !split(card.spirits).length)) return warn('Fill in the recipe name, ingredients, directions and any spirits.')
     run(async () => {
       const { id } = await api(recipe ? '/' + recipe.id : '', recipe ? 'PUT' : 'POST', {
-        card: { ...card, name:card.name.trim(), ingredients, spirits:card.category === 'Cocktails' ? card.spirits : '' },
+        card: { ...card, totalMinutes, name:card.name.trim(), ingredients, spirits:card.category === 'Cocktails' ? card.spirits : '' },
         photo, revision:recipe?.revision
       })
       return id
@@ -123,7 +140,16 @@ function Editor({ recipe, names, run }) {
     {field('name','Recipe name','Grandma’s Sunday sauce', true)}
     <label>Category<select value={card.category} onChange={e => update('category', e.target.value)}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
     {card.category === 'Cocktails' && field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
-    <div className="pair">{field('prep','Prep time','15 minutes')}{field('yield','Makes','4 servings')}</div>
+    <fieldset className="duration">
+      <legend>Total time</legend>
+      <div className="pair">
+        <label>Hours<input name="hours" type="number" inputMode="numeric" min="0" placeholder="0"
+          defaultValue={card.totalMinutes ? Math.floor(card.totalMinutes / 60) : ''}/></label>
+        <label>Minutes<input name="minutes" type="number" inputMode="numeric" min="0" max="59" placeholder="0"
+          defaultValue={card.totalMinutes ? card.totalMinutes % 60 : ''}/></label>
+      </div>
+    </fieldset>
+    {field('yield','Makes','4 servings')}
     {field('tags','Tags, separated by commas','Holiday, easy, Sylvia')}
     <h2>Ingredients</h2>
     <p>Keep quantities separate. Use the same names as the family bar for cocktail matches.</p>
@@ -164,7 +190,8 @@ function Detail({ recipe, star, bar, run }) {
   return <article className="paper">
     <small>{c.category}</small><h1>{c.name}</h1>
     <div className="row">{star(recipe)}{recipe.mine && <a href={'#edit/' + recipe.id}>Edit recipe</a>}</div>
-    <p>{[c.prep && 'Prep · ' + c.prep, c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
+    <TotalTime minutes={c.totalMinutes}/>
+    <p>{[c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
     {recipe.hasPhoto && <Photo recipe={recipe}/>}
     <form className="checklist" key={recipe.revision}>
     <h2>Ingredients</h2>
@@ -292,7 +319,8 @@ function App() {
         <h2>{category || 'The collection'} · {results.length}</h2>
         <div className="grid">{results.map(r => <section className="tile" key={r.id}>
           <a href={'#'+r.id}><Photo recipe={r}/><div><small>{r.card.category}</small><h2>{r.card.name}</h2>
-            {r.card.prep} {r.card.spirits} {r.card.tags}</div></a>{star(r)}
+            <TotalTime minutes={r.card.totalMinutes}/>
+            {r.card.spirits} {r.card.tags}</div></a>{star(r)}
         </section>)}</div>
         {!results.length && <div className="paper">{recipes.length ? 'No matches. Try a different ingredient or filter.' : 'Your cookbook is ready for its first recipe.'} <a href="#new">Add a recipe</a></div>}
       </>}

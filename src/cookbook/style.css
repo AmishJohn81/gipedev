@@ -70,6 +70,9 @@ textarea {min-height:145px;resize:vertical}
 .line input:first-child {width:30%}
 .line input:nth-child(2) {flex:1}
 .pair label {margin:0}
+.duration legend {font-weight:bold;padding:0;margin-bottom:6px}
+.duration label {font-weight:normal}
+.total-time {color:var(--sage);margin:8px 0}
 .check {border-bottom:1px solid var(--line);font-weight:400;cursor:pointer}
 .checklist {margin-bottom:24px}
 .checklist .check {margin:0;padding:5px 0}

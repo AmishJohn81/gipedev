@@ -33,8 +33,10 @@ foreach (var path in new[] { "", "backup", $"{Guid.NewGuid()}/photo" })
 Login("outsider@example.com");
 Check((await client.GetAsync("")).StatusCode == HttpStatusCode.Unauthorized);
 Login("a@example.com");
-var card = new RecipeCard("Gin fizz","Cocktails","summer","gin","5 min","1","Shake","", [new("gin","2 oz")]);
+var card = new RecipeCard("Gin fizz","Cocktails","summer","gin",75,"1","Shake","", [new("gin","2 oz")]);
 var input = new RecipeInput(card,"data:image/jpeg;base64,/9j/2Q==",null);
+foreach (var invalid in new int?[] { null, 0, -1 })
+    Check((await client.PostAsJsonAsync("", input with { Card = card with { TotalMinutes = invalid } })).StatusCode == HttpStatusCode.BadRequest);
 var created = await client.PostAsJsonAsync("",input);
 created.EnsureSuccessStatusCode();
 var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -42,6 +44,7 @@ var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("i
 (await client.PutAsJsonAsync("bar",new { name="Gin", enabled=true })).EnsureSuccessStatusCode();
 var backup = await client.GetFromJsonAsync<JsonElement>("backup");
 Check(backup.GetProperty("favorites")[0].GetString() == id);
+Check(backup.GetProperty("recipes")[0].GetProperty("card").GetProperty("totalMinutes").GetInt32() == 75);
 Check(backup.GetProperty("recipes")[0].GetProperty("photo").GetString() == input.Photo);
 var library = await client.GetFromJsonAsync<JsonElement>("");
 var revision = library.GetProperty("recipes")[0].GetProperty("revision").GetGuid();
