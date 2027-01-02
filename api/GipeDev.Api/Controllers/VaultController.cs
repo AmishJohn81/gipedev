@@ -12,7 +12,7 @@ namespace GipeDev.Api.Controllers;
 
 public record Ingredient(string Name, string Amount);
 public record RecipeCard(string Name, string Category, string Tags, string Spirits, int? TotalMinutes,
-    string Yield, string Directions, string Notes, Ingredient[] Ingredients)
+    string? Yield, string Directions, string Notes, Ingredient[] Ingredients)
 {
     // Preserve legacy text in backups without treating it as the full cooking time.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -72,7 +72,11 @@ public class VaultController(GipeDevDbContext db, IConfiguration config, IDataPr
     public async Task<IActionResult> Save(RecipeInput input, [FromRoute] Guid? id = null)
     {
         var c = input.Card;
-        if (c.TotalMinutes is null or <= 0 || string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrWhiteSpace(c.Category)
+        if (c.Category == "Cocktails")
+            c = c with { TotalMinutes = null, Yield = "", Prep = null };
+        else if (c.TotalMinutes is null or <= 0 || c.Yield == null)
+            return BadRequest();
+        if (string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrWhiteSpace(c.Category)
             || string.IsNullOrWhiteSpace(c.Directions) || c.Ingredients.Length is 0 or > 150
             || c.Ingredients.Any(i => i == null || string.IsNullOrWhiteSpace(i.Name) || i.Name.Length > 120)
             || (c.Category == "Cocktails" && string.IsNullOrWhiteSpace(c.Spirits)))

@@ -151,26 +151,21 @@ function TagPicker({ tags, value, onChange, cocktails }) {
   </details>
 }
 
-function Editor({ recipe, names, recipes, run }) {
-  const [card, set] = useState(recipe?.card || { name:'', category:'Main dishes', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
+function Editor({ recipe, newCocktail, names, recipes, run }) {
+  const [card, set] = useState(recipe?.card || { name:'', category:newCocktail ? 'Cocktails' : 'Main dishes', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
   const [photo, setPhoto] = useState(null)
   const [processing, busy] = useState(false)
   const [error, warn] = useState('')
   const update = (field, value) => set({ ...card, [field]: value })
   const cocktails = card.category === 'Cocktails'
-  const otherTags = useRef('')
-  function changeCategory(category) {
-    if ((category === 'Cocktails') === cocktails) return update('category', category)
-    set({ ...card, category, tags: otherTags.current })
-    otherTags.current = card.tags
-  }
+  const kind = cocktails ? 'cocktail' : 'recipe'
   const field = (key, label, placeholder, required = false, Tag = 'input') =>
     <label>{label}<Tag required={required} value={card[key]} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
   function submit(e) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    const totalMinutes = Number(data.get('hours')) * 60 + Number(data.get('minutes'))
-    if (!Number.isInteger(totalMinutes) || totalMinutes < 1 || totalMinutes > 2147483647) {
+    const totalMinutes = cocktails ? null : Number(data.get('hours')) * 60 + Number(data.get('minutes'))
+    if (!cocktails && (!Number.isInteger(totalMinutes) || totalMinutes < 1 || totalMinutes > 2147483647)) {
       const minutes = e.currentTarget.elements.minutes
       minutes.setCustomValidity('Enter a valid total time of at least one minute.')
       minutes.reportValidity()
@@ -182,17 +177,21 @@ function Editor({ recipe, names, recipes, run }) {
       || (card.category === 'Cocktails' && !split(card.spirits).length)) return warn('Fill in the recipe name, ingredients, directions and any spirits.')
     run(async () => {
       const { id } = await api(recipe ? '/' + recipe.id : '', recipe ? 'PUT' : 'POST', {
-        card: { ...card, totalMinutes, name:card.name.trim(), ingredients, spirits:card.category === 'Cocktails' ? card.spirits : '' },
+        card: { ...card, totalMinutes, yield: cocktails ? '' : card.yield,
+          name:card.name.trim(), ingredients, spirits:cocktails ? card.spirits : '' },
         photo, revision:recipe?.revision
       })
       return id
     })
   }
   return <form className="paper" onSubmit={submit}>
-    <h1>{recipe ? 'Edit recipe' : 'New recipe'}</h1>
+    <h1>{recipe ? 'Edit' : 'New'} {kind}</h1>
+    {cocktails ? <>
+      {field('name','Cocktail name','Gin fizz',true)}
+      {field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
+    </> : <>
     {field('name','Recipe name','Grandma’s Sunday sauce', true)}
-    <label>Category<select value={card.category} onChange={e => changeCategory(e.target.value)}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
-    {card.category === 'Cocktails' && field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
+    <label>Category<select value={card.category} onChange={e => update('category', e.target.value)}>{categories.filter(c => c !== 'Cocktails').map(c => <option key={c}>{c}</option>)}</select></label>
     <fieldset className="duration">
       <legend>Total time</legend>
       <div className="pair">
@@ -203,14 +202,17 @@ function Editor({ recipe, names, recipes, run }) {
       </div>
     </fieldset>
     {field('yield','Makes','4 servings')}
-    <TagPicker key={String(cocktails)} cocktails={cocktails} tags={tagsForCategory(recipes, card.category)}
+    </>}
+    <TagPicker cocktails={cocktails} tags={tagsForCategory(recipes, card.category)}
       value={card.tags} onChange={value => update('tags', value)}/>
     <h2>Ingredients</h2>
-    <p>Keep quantities separate. Use the same names as the family bar for cocktail matches.</p>
-    <datalist id="ingredients">{names.map(n => <option key={n}>{n}</option>)}</datalist>
+    {cocktails && <>
+      <p>Keep quantities separate. Use the same names as the family bar for cocktail matches.</p>
+      <datalist id="ingredients">{names.map(n => <option key={n}>{n}</option>)}</datalist>
+    </>}
     {card.ingredients.map((item,i) => <div className="line" key={i}>
       {['amount','name'].map(k => <input key={k} aria-label={k + ' ' + (i+1)} placeholder={k === 'name' ? 'Ingredient' : 'Amount'}
-        list={k === 'name' ? 'ingredients' : undefined} maxLength={120} required={k === 'name'} value={item[k]}
+        list={cocktails && k === 'name' ? 'ingredients' : undefined} maxLength={120} required={k === 'name'} value={item[k]}
         onChange={e => update('ingredients', card.ingredients.map((row,j) => i === j ? {...row,[k]:e.target.value} : row))}/>)}
       <button type="button" disabled={card.ingredients.length === 1} aria-label="Remove ingredient" onClick={() => update('ingredients',card.ingredients.filter((_,j) => i !== j))}>×</button>
     </div>)}
@@ -227,7 +229,7 @@ function Editor({ recipe, names, recipes, run }) {
     }}/></label>
     {photo ? <img src={photo} alt="Preview"/> : photo === null && recipe?.hasPhoto && <Photo recipe={recipe}/>}
     {(photo || (photo === null && recipe?.hasPhoto)) && <button type="button" onClick={() => setPhoto('')}>Remove photo</button>}
-    <p role="alert">{error}</p><button className="primary" disabled={processing}>Save recipe</button>
+    <p role="alert">{error}</p><button className="primary" disabled={processing}>Save {kind}</button>
   </form>
 }
 
@@ -243,9 +245,9 @@ function Detail({ recipe, star, bar, run }) {
   }
   return <article className="paper">
     <small>{c.category}</small><h1>{c.name}</h1>
-    <div className="row">{star(recipe)}{recipe.mine && <a href={'#edit/' + recipe.id}>Edit recipe</a>}</div>
-    <TotalTime minutes={c.totalMinutes}/>
-    <p>{[c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
+    <div className="row">{star(recipe)}{recipe.mine && <a href={'#edit/' + recipe.id}>Edit {c.category === 'Cocktails' ? 'cocktail' : 'recipe'}</a>}</div>
+    {c.category !== 'Cocktails' && <TotalTime minutes={c.totalMinutes}/>}
+    <p>{[c.category !== 'Cocktails' && c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
     {recipe.hasPhoto && <Photo recipe={recipe}/>}
     <form className="checklist" key={recipe.revision}>
     <h2>Ingredients</h2>
@@ -344,13 +346,14 @@ function App() {
   return <main>
     <header className="row"><a className="brand" href="/cookbook/"><Seal/>Sylvia’s Recipe Library</a>
       <a className="primary" href="#new">+ Add recipe</a>
+      <a className="primary cocktail-link" href="#new-cocktail">+ Add cocktail</a>
       <details><summary>Account</summary><aside>{library?.member}<button onClick={backup}>Download backup</button><button onClick={logout}>Sign out</button></aside></details>
     </header>
     {error && <p className="error" role="alert">{error} <button onClick={() => run()}>Refresh</button></p>}
     {page && <a className="back" href="#">← Collection</a>}
     <fieldset disabled={busy}>
-    {!library ? (busy && 'Opening the cookbook…') : page === 'new' || (page.startsWith('edit/') && recipe?.mine)
-      ? <Editor key={page} recipe={recipe} names={unique([...bar,...names])}
+    {!library ? (busy && 'Opening the cookbook…') : page === 'new' || page === 'new-cocktail' || (page.startsWith('edit/') && recipe?.mine)
+      ? <Editor key={page} recipe={recipe} newCocktail={page === 'new-cocktail'} names={unique([...bar,...names])}
           recipes={recipes} run={run}/>
       : page ? recipe ? <Detail key={page} recipe={recipe} star={star} bar={bar} run={run}/> : 'Recipe unavailable.'
       : <>
@@ -374,10 +377,10 @@ function App() {
         <h2>{category || 'The collection'} · {results.length}</h2>
         <div className="grid">{results.map(r => <section className="tile" key={r.id}>
           <a href={'#'+r.id}><Photo recipe={r}/><div><small>{r.card.category}</small><h2>{r.card.name}</h2>
-            <TotalTime minutes={r.card.totalMinutes}/>
+            {r.card.category !== 'Cocktails' && <TotalTime minutes={r.card.totalMinutes}/>}
             {r.card.spirits} {r.card.tags}</div></a>{star(r)}
         </section>)}</div>
-        {!results.length && <div className="paper">{recipes.length ? 'No matches. Try a different ingredient or filter.' : 'Your cookbook is ready for its first recipe.'} <a href="#new">Add a recipe</a></div>}
+        {!results.length && <div className="paper">{recipes.length ? 'No matches. Try a different ingredient or filter.' : 'Your cookbook is ready for its first entry.'} {cocktails ? <a href="#new-cocktail">Add a cocktail</a> : <a href="#new">Add a recipe</a>}</div>}
       </>}
     </fieldset>
   </main>

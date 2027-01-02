@@ -23,6 +23,14 @@ small {font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:var(-
 .row {flex-wrap:wrap;margin:18px 0}
 .brand {font-size:1.7rem;text-decoration:none;margin-right:auto;display:flex;align-items:center;gap:12px;color:var(--sage)}
 .brand svg {width:52px;height:52px;flex:none}
+.cocktail-link {background:var(--sage);border-color:var(--sage)}
+@media(max-width:850px){
+  header .brand {width:100%}
+  header .primary {flex:1;text-align:center;padding-inline:6px;white-space:nowrap}
+}
+@media(max-width:480px){
+  header .primary {order:1;flex-basis:45%;font-size:1rem}
+}
 header {padding-bottom:18px;border-bottom:4px double #9e8052;position:relative;z-index:2}
 header aside {position:absolute;right:0;top:85%;z-index:3;display:grid;gap:14px;box-shadow:0 8px 24px #472e221f;max-width:100%}
 .hero,.login {text-align:center}
