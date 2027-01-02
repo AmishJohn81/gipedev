@@ -70,6 +70,12 @@ textarea {min-height:145px;resize:vertical}
 .line input:first-child {width:30%}
 .line input:nth-child(2) {flex:1}
 .pair label {margin:0}
+.tag-picker {border:1px solid var(--line);border-radius:4px;background:#fffaf0;padding:0 14px}
+.tag-picker summary {padding:12px 0;font-weight:bold;overflow-wrap:anywhere}
+.tag-picker .row {margin:4px 0 12px}
+.tag-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0 16px;max-height:260px;overflow:auto}
+.tag-options label {margin:0;overflow-wrap:anywhere}
+.tag-options label:has(:checked) {color:var(--sage);font-weight:bold}
 .duration legend {font-weight:bold;padding:0;margin-bottom:6px}
 .duration label {font-weight:normal}
 .total-time {color:var(--sage);margin:8px 0}

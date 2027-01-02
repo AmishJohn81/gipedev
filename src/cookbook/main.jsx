@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { clean, matches, missing, split, unique } from './search.mjs'
+import { clean, matches, missing, split, tagList, tagsForCategory, unique } from './search.mjs'
 import './style.css'
 
 const base = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:10000' : '')) + '/api/vault'
@@ -105,12 +105,65 @@ function TotalTime({ minutes }) {
     : 'Not set'}</div>
 }
 
-function Editor({ recipe, names, run }) {
+function TagPicker({ tags, value, onChange, cocktails }) {
+  const [draft, setDraft] = useState('')
+  const [added, setAdded] = useState([])
+  const selected = new Set(split(value))
+  const options = tagList(...tags, ...added, value)
+  const query = clean(draft)
+  const matches = options.filter(name => clean(name).includes(query))
+
+  function add() {
+    const names = tagList(draft)
+    if (!names.length) return
+    const all = tagList(...options, ...names)
+    setAdded(tagList(...added, ...names))
+    const checked = new Set([...selected, ...names.map(clean)])
+    onChange(all.filter(name => checked.has(clean(name))).join(', '))
+    setDraft('')
+  }
+
+  return <details className="tag-picker">
+    <summary>{cocktails ? 'Cocktail tags' : 'Recipe tags'} · {value || 'Choose or add tags'}</summary>
+    <div className="row">
+      <input type="search" aria-label="Search or add tags" placeholder="Search or add tags" value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            add()
+          }
+        }}/>
+      <button type="button" disabled={!tagList(draft).length} onClick={add}>
+        {matches.some(name => clean(name) === query) ? 'Select tag' : 'Add tag'}
+      </button>
+    </div>
+    {query && !matches.length && <p role="status">No matching tags. Choose Add tag to create one.</p>}
+    <div className="tag-options">
+      {matches.map(name => <label className="check" key={clean(name)}>
+        <input type="checkbox" checked={selected.has(clean(name))}
+          onChange={e => onChange(options.filter(option =>
+            option === name ? e.target.checked : selected.has(clean(option))
+          ).join(', '))}/>
+        {name}
+      </label>)}
+    </div>
+  </details>
+}
+
+function Editor({ recipe, names, recipes, run }) {
   const [card, set] = useState(recipe?.card || { name:'', category:'Main dishes', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
   const [photo, setPhoto] = useState(null)
   const [processing, busy] = useState(false)
   const [error, warn] = useState('')
   const update = (field, value) => set({ ...card, [field]: value })
+  const cocktails = card.category === 'Cocktails'
+  const otherTags = useRef('')
+  function changeCategory(category) {
+    if ((category === 'Cocktails') === cocktails) return update('category', category)
+    set({ ...card, category, tags: otherTags.current })
+    otherTags.current = card.tags
+  }
   const field = (key, label, placeholder, required = false, Tag = 'input') =>
     <label>{label}<Tag required={required} value={card[key]} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
   function submit(e) {
@@ -138,7 +191,7 @@ function Editor({ recipe, names, run }) {
   return <form className="paper" onSubmit={submit}>
     <h1>{recipe ? 'Edit recipe' : 'New recipe'}</h1>
     {field('name','Recipe name','Grandma’s Sunday sauce', true)}
-    <label>Category<select value={card.category} onChange={e => update('category', e.target.value)}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+    <label>Category<select value={card.category} onChange={e => changeCategory(e.target.value)}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
     {card.category === 'Cocktails' && field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
     <fieldset className="duration">
       <legend>Total time</legend>
@@ -150,7 +203,8 @@ function Editor({ recipe, names, run }) {
       </div>
     </fieldset>
     {field('yield','Makes','4 servings')}
-    {field('tags','Tags, separated by commas','Holiday, easy, Sylvia')}
+    <TagPicker key={String(cocktails)} cocktails={cocktails} tags={tagsForCategory(recipes, card.category)}
+      value={card.tags} onChange={value => update('tags', value)}/>
     <h2>Ingredients</h2>
     <p>Keep quantities separate. Use the same names as the family bar for cocktail matches.</p>
     <datalist id="ingredients">{names.map(n => <option key={n}>{n}</option>)}</datalist>
@@ -296,7 +350,8 @@ function App() {
     {page && <a className="back" href="#">← Collection</a>}
     <fieldset disabled={busy}>
     {!library ? (busy && 'Opening the cookbook…') : page === 'new' || (page.startsWith('edit/') && recipe?.mine)
-      ? <Editor key={page} recipe={recipe} names={unique([...bar,...names])} run={run}/>
+      ? <Editor key={page} recipe={recipe} names={unique([...bar,...names])}
+          recipes={recipes} run={run}/>
       : page ? recipe ? <Detail key={page} recipe={recipe} star={star} bar={bar} run={run}/> : 'Recipe unavailable.'
       : <>
         <div className="hero"><small>From our family kitchen</small><h1>Recipe Catalogue</h1>
