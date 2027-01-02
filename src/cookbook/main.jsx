@@ -288,7 +288,7 @@ function App() {
       onClick={() => run(() => api('/' + r.id + '/favorite','PUT',!on))}>{on ? '♥' : '♡'}</button>
   }
   return <main>
-    <header className="row"><a className="brand" href="#"><Seal/>Sylvia’s Recipe Library</a>
+    <header className="row"><a className="brand" href="/cookbook/"><Seal/>Sylvia’s Recipe Library</a>
       <a className="primary" href="#new">+ Add recipe</a>
       <details><summary>Account</summary><aside>{library?.member}<button onClick={backup}>Download backup</button><button onClick={logout}>Sign out</button></aside></details>
     </header>
