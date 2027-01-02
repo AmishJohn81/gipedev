@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { clean, matches, missing, split, tagList, tagsForCategory, unique } from './search.mjs'
+import { availableIngredients, barCategories, clean, liquors, matches, missing, split, tagList, tagsForCategory, unique } from './search.mjs'
 import './style.css'
 
 const base = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:10000' : '')) + '/api/vault'
@@ -270,24 +270,46 @@ function Detail({ recipe, star, bar, run }) {
   </article>
 }
 
-function Bar({ bar, names, run }) {
-  const stock = (name, enabled) => run(() => api('/bar', 'PUT', { name, enabled }))
+function Bar({ inventory, bar, names, run }) {
+  const stock = (name, category, enabled = true, input) => run(async () => {
+    await api('/bar', 'PUT', { name, category, enabled })
+    if (input) input.value = ''
+  })
+  const suggestions = names.filter(n => !bar.includes(n))
   return <section className="paper">
-    <h2>Family bar</h2>
-    <p>Add spirits, mixers and garnishes. Matches use ingredient names and assume you have enough of each.</p>
-    <form className="row" onSubmit={e => {
-      e.preventDefault()
-      const input = e.target.elements.stock
-      if (input.value.trim()) stock(input.value, true)
-      input.value = ''
-    }}>
-      <input name="stock" list="stockNames" aria-label="Bar ingredient" placeholder="Gin, lime juice…" maxLength={120} required/>
-      <button>Add</button>
-      <datalist id="stockNames">{names.map(n => <option key={n}>{n}</option>)}</datalist>
-    </form>
-    <div className="row">{bar.map(name => <button key={name} aria-label={'Remove ' + name} onClick={() => stock(name,false)}>{name} ×</button>)}</div>
-    {names.some(n => !bar.includes(n)) && <details><summary>Ingredients in our cocktails</summary>
-      <div className="row">{names.filter(n => !bar.includes(n)).map(n => <button key={n} onClick={() => stock(n,true)}>+ {n}</button>)}</div>
+    <h2>Family Bar</h2>
+    <p>Add bottles by brand. A gin brand counts for recipes calling for gin. When a recipe names a brand, only that brand matches.</p>
+    <datalist id="stockNames">{suggestions.map(n => <option key={n}>{n}</option>)}</datalist>
+    <div className="bar-grid">{barCategories.map(category => {
+      const items = inventory.filter(item => item.category === category)
+      const placeholder = liquors.includes(category) ? 'Brand name' : { Liqueurs:'Triple sec', Mixers:'Tonic water', Other:'Lime juice' }[category]
+      return <details className="shelf" key={category} open>
+        <summary>{category} <span>{items.length}</span></summary>
+        <form className="row" onSubmit={e => {
+          e.preventDefault()
+          const input = e.currentTarget.elements.stock
+          if (input.value.trim()) stock(input.value.trim(), category, true, input)
+        }}>
+          <input name="stock" list="stockNames" aria-label={category + ' item'} placeholder={placeholder} maxLength={120} required/>
+          <button aria-label={'Add to ' + category}>Add</button>
+        </form>
+        {items.map(({ name }) => <div className="bottle" key={name}>
+          <span>{name}</span>
+          <select aria-label={'Move ' + name + ' to'} value="" onChange={e => stock(name, e.target.value)}>
+            <option value="" disabled>Move</option>
+            {barCategories.filter(c => c !== category).map(c => <option key={c}>{c}</option>)}
+          </select>
+          <button aria-label={'Remove ' + name} onClick={() => stock(name, category, false)}>×</button>
+        </div>)}
+      </details>
+    })}</div>
+    {suggestions.length > 0 && <details className="bar-suggestions"><summary>Ingredients in our cocktails</summary>
+      {suggestions.map(name => <div className="bottle" key={name}><span>{name}</span>
+        <select aria-label={'Add ' + name + ' to'} value="" onChange={e => stock(name, e.target.value)}>
+          <option value="" disabled>Add to…</option>
+          {barCategories.map(c => <option key={c}>{c}</option>)}
+        </select>
+      </div>)}
     </details>}
   </section>
 }
@@ -337,7 +359,8 @@ function App() {
       setTimeout(() => URL.revokeObjectURL(a.href),60000)
     } catch (e) { warn(e.message) }
   }
-  const { recipes = [], favorites = [], bar = [] } = library || {}
+  const { recipes = [], favorites = [], inventory = [] } = library || {}
+  const bar = availableIngredients(inventory)
   const drinks = recipes.filter(r => r.card.category === 'Cocktails')
   const names = unique(drinks.flatMap(r => r.card.ingredients.map(i => clean(i.name))))
   const cocktails = category === 'Cocktails'
@@ -374,7 +397,7 @@ function App() {
           </select>
         </nav>
         {cocktails && <>
-          <Bar bar={bar} names={names} run={run}/>
+          <Bar inventory={inventory} bar={bar} names={names} run={run}/>
           <div className="row"><select aria-label="Spirit" value={spirit} onChange={e => select(e.target.value)}>
             <option value="">All spirits</option>{unique(drinks.flatMap(r => split(r.card.spirits))).map(s => <option key={s}>{s}</option>)}
           </select><label className="check"><input type="checkbox" checked={ready} onChange={e => toggle(e.target.checked)}/>Can make now</label></div>

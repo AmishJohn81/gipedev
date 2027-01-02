@@ -1,6 +1,17 @@
 export const clean = value => value.trim().toLowerCase()
 export const split = text => text.split(',').map(clean).filter(Boolean)
 export const unique = items => [...new Set(items)].sort()
+export const liquors = ['Vodka', 'Rum', 'Gin', 'Whiskey', 'Tequila']
+export const barCategories = [...liquors, 'Liqueurs', 'Mixers', 'Other']
+
+export function availableIngredients(inventory) {
+  const names = inventory.map(item => clean(item.name))
+  for (const { category } of inventory) {
+    if (liquors.includes(category)) names.push(clean(category))
+    if (category === 'Whiskey') names.push('whisky')
+  }
+  return unique(names)
+}
 export function tagsForCategory(recipes, category) {
   const cocktails = category === 'Cocktails'
   return recipes.filter(({ card }) => (card.category === 'Cocktails') === cocktails)

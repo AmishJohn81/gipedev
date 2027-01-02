@@ -41,9 +41,22 @@ public class VaultController(GipeDevDbContext db, IConfiguration config, IDataPr
             context.Result = Unauthorized();
     }
 
+    private static readonly string[] BarCategories =
+        ["Vodka", "Rum", "Gin", "Whiskey", "Tequila", "Liqueurs", "Mixers", "Other"];
+
+    private record StockItem(string Name, string Category);
+    private async Task<StockItem[]> Inventory()
+    {
+        var items = await db.Set<BarItem>().AsNoTracking().OrderBy(i => i.Name).ToListAsync();
+        return items.Select(i => new StockItem(i.DisplayName ?? i.Name,
+            i.Category ?? BarCategories.FirstOrDefault(c => c.Equals(i.Name, StringComparison.OrdinalIgnoreCase))
+            ?? (i.Name == "whisky" ? "Whiskey" : "Other"))).ToArray();
+    }
+
     [HttpGet]
     public async Task<IActionResult> Library()
     {
+        var inventory = await Inventory();
         var rows = await db.Set<VaultRecipe>().Select(r => new {
             r.Id, r.Content, r.Revision, hasPhoto = r.Photo != null, mine = r.Author == Member
         }).ToListAsync();
@@ -52,7 +65,7 @@ public class VaultController(GipeDevDbContext db, IConfiguration config, IDataPr
             recipes = rows.Select(r => new { r.Id, r.Revision, r.hasPhoto, r.mine,
                 card = JsonSerializer.Deserialize<RecipeCard>(r.Content) }),
             favorites = await db.Set<VaultFavorite>().Where(f => f.Member == Member).Select(f => f.RecipeId).ToListAsync(),
-            bar = await db.Set<BarItem>().OrderBy(i => i.Name).Select(i => i.Name).ToListAsync()
+            inventory, bar = inventory.Select(i => i.Name.ToLowerInvariant())
         });
     }
 
@@ -65,6 +78,7 @@ public class VaultController(GipeDevDbContext db, IConfiguration config, IDataPr
         version = 1, exportedUtc = DateTime.UtcNow,
         recipes = (await db.Set<VaultRecipe>().AsNoTracking().ToListAsync()).Select(r =>
             new { r.Id, r.Photo, card = JsonSerializer.Deserialize<RecipeCard>(r.Content) }),
+        inventory = await Inventory(),
         bar = await db.Set<BarItem>().Select(i => i.Name).ToListAsync(),
         favorites = await db.Set<VaultFavorite>().Where(f => f.Member == Member).Select(f => f.RecipeId).ToListAsync()
     });
@@ -138,7 +152,17 @@ public class VaultController(GipeDevDbContext db, IConfiguration config, IDataPr
         var name = change.Name.Trim().ToLowerInvariant();
         if (name.Length is 0 or > 120) return BadRequest();
         var item = await db.Set<BarItem>().FindAsync(name);
-        if (change.Enabled && item == null) db.Add(new BarItem { Name = name });
+        if (change.Category != null && !BarCategories.Contains(change.Category)) return BadRequest();
+        if (change.Enabled)
+        {
+            if (item == null)
+            {
+                item = new BarItem { Name = name };
+                db.Add(item);
+            }
+            item.DisplayName = change.Name.Trim();
+            if (change.Category != null) item.Category = change.Category;
+        }
         if (!change.Enabled && item != null) db.Remove(item);
         return await Commit();
     }
@@ -149,7 +173,7 @@ public class VaultController(GipeDevDbContext db, IConfiguration config, IDataPr
         catch (DbUpdateException) { return Conflict(); }
         return NoContent();
     }
-    public record StockChange(string Name, bool Enabled);
+    public record StockChange(string Name, bool Enabled, string? Category = null);
 }
 
 [ApiController, Route("api/vault/session"), ResponseCache(NoStore = true)]

@@ -69,6 +69,19 @@ fieldset {border:none;margin:0;padding:0;min-width:0}
 .paper {max-width:760px;margin:22px auto;padding:clamp(18px,5vw,48px)}
 section.paper {max-width:none;padding:20px}
 section.paper h2 {margin:0}
+.bar-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;align-items:start}
+.shelf {background:#fffaf0;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.shelf summary {padding:10px 12px;background:var(--sage);color:#fff5d8;font-size:1.18rem}
+.shelf summary span {float:right;color:#f5da95}
+.shelf .row {margin:12px;gap:6px}
+.shelf input {width:0;padding-inline:8px}
+.shelf button {padding-inline:10px}
+.bottle {display:flex;align-items:center;gap:4px;padding:5px 8px;border-top:1px solid var(--line)}
+.bottle span {flex:1;min-width:0;overflow-wrap:anywhere}
+.bottle select {width:76px;background:transparent;padding:4px;border:0;color:var(--sage)}
+.bottle button {font-size:1.3rem;padding:0;min-width:40px;border:none;box-shadow:none;color:var(--rust)}
+.bar-suggestions {margin-top:18px}
+.bar-suggestions select {width:112px}
 .row input:not([type=checkbox]) {flex:1}
 label {display:block;font-weight:600}
 form label {margin:18px 0;flex:1;min-width:0}
