@@ -80,6 +80,12 @@ namespace GipeDev.Api.Data.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("text");
 
+                    b.Property<string>("Category")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("text");
+
                     b.HasKey("Name");
 
                     b.ToTable("BarItem");

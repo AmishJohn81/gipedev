@@ -23,6 +23,14 @@ small {font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:var(-
 .row {flex-wrap:wrap;margin:18px 0}
 .brand {font-size:1.7rem;text-decoration:none;margin-right:auto;display:flex;align-items:center;gap:12px;color:var(--sage)}
 .brand svg {width:52px;height:52px;flex:none}
+.cocktail-link {background:var(--sage);border-color:var(--sage)}
+@media(max-width:850px){
+  header .brand {width:100%}
+  header .primary {flex:1;text-align:center;padding-inline:6px;white-space:nowrap}
+}
+@media(max-width:480px){
+  header .primary {order:1;flex-basis:45%;font-size:1rem}
+}
 header {padding-bottom:18px;border-bottom:4px double #9e8052;position:relative;z-index:2}
 header aside {position:absolute;right:0;top:85%;z-index:3;display:grid;gap:14px;box-shadow:0 8px 24px #472e221f;max-width:100%}
 .hero,.login {text-align:center}
@@ -61,6 +69,19 @@ fieldset {border:none;margin:0;padding:0;min-width:0}
 .paper {max-width:760px;margin:22px auto;padding:clamp(18px,5vw,48px)}
 section.paper {max-width:none;padding:20px}
 section.paper h2 {margin:0}
+.bar-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;align-items:start}
+.shelf {background:#fffaf0;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.shelf summary {padding:10px 12px;background:var(--sage);color:#fff5d8;font-size:1.18rem}
+.shelf summary span {float:right;color:#f5da95}
+.shelf .row {margin:12px;gap:6px}
+.shelf input {width:0;padding-inline:8px}
+.shelf button {padding-inline:10px}
+.bottle {display:flex;align-items:center;gap:4px;padding:5px 8px;border-top:1px solid var(--line)}
+.bottle span {flex:1;min-width:0;overflow-wrap:anywhere}
+.bottle select {width:76px;background:transparent;padding:4px;border:0;color:var(--sage)}
+.bottle button {font-size:1.3rem;padding:0;min-width:40px;border:none;box-shadow:none;color:var(--rust)}
+.bar-suggestions {margin-top:18px}
+.bar-suggestions select {width:112px}
 .row input:not([type=checkbox]) {flex:1}
 label {display:block;font-weight:600}
 form label {margin:18px 0;flex:1;min-width:0}
@@ -70,6 +91,15 @@ textarea {min-height:145px;resize:vertical}
 .line input:first-child {width:30%}
 .line input:nth-child(2) {flex:1}
 .pair label {margin:0}
+.tag-picker {border:1px solid var(--line);border-radius:4px;background:#fffaf0;padding:0 14px}
+.tag-picker summary {padding:12px 0;font-weight:bold;overflow-wrap:anywhere}
+.tag-picker .row {margin:4px 0 12px}
+.tag-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0 16px;max-height:260px;overflow:auto}
+.tag-options label {margin:0;overflow-wrap:anywhere}
+.tag-options label:has(:checked) {color:var(--sage);font-weight:bold}
+.duration legend {font-weight:bold;padding:0;margin-bottom:6px}
+.duration label {font-weight:normal}
+.total-time {color:var(--sage);margin:8px 0}
 .check {border-bottom:1px solid var(--line);font-weight:400;cursor:pointer}
 .checklist {margin-bottom:24px}
 .checklist .check {margin:0;padding:5px 0}

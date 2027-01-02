@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { clean, matches, missing, split, unique } from './search.mjs'
+import { availableIngredients, barCategories, clean, liquors, matches, missing, split, tagList, tagsForCategory, unique } from './search.mjs'
 import './style.css'
 
 const base = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:10000' : '')) + '/api/vault'
@@ -97,40 +97,124 @@ async function compress(file) {
   return result
 }
 
-function Editor({ recipe, names, run }) {
-  const [card, set] = useState(recipe?.card || { name:'', category:'Main dishes', prep:'', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
+function TotalTime({ minutes }) {
+  const hours = Math.floor(minutes / 60)
+  const remaining = minutes % 60
+  return <div className="total-time"><b>Total time</b> · {minutes
+    ? <time dateTime={`PT${minutes}M`}>{hours} {hours === 1 ? 'hour' : 'hours'} {remaining} {remaining === 1 ? 'minute' : 'minutes'}</time>
+    : 'Not set'}</div>
+}
+
+function TagPicker({ tags, value, onChange, cocktails }) {
+  const [draft, setDraft] = useState('')
+  const [added, setAdded] = useState([])
+  const selected = new Set(split(value))
+  const options = tagList(...tags, ...added, value)
+  const query = clean(draft)
+  const matches = options.filter(name => clean(name).includes(query))
+
+  function add() {
+    const names = tagList(draft)
+    if (!names.length) return
+    const all = tagList(...options, ...names)
+    setAdded(tagList(...added, ...names))
+    const checked = new Set([...selected, ...names.map(clean)])
+    onChange(all.filter(name => checked.has(clean(name))).join(', '))
+    setDraft('')
+  }
+
+  return <details className="tag-picker">
+    <summary>{cocktails ? 'Cocktail tags' : 'Recipe tags'} · {value || 'Choose or add tags'}</summary>
+    <div className="row">
+      <input type="search" aria-label="Search or add tags" placeholder="Search or add tags" value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            add()
+          }
+        }}/>
+      <button type="button" disabled={!tagList(draft).length} onClick={add}>
+        {matches.some(name => clean(name) === query) ? 'Select tag' : 'Add tag'}
+      </button>
+    </div>
+    {query && !matches.length && <p role="status">No matching tags. Choose Add tag to create one.</p>}
+    <div className="tag-options">
+      {matches.map(name => <label className="check" key={clean(name)}>
+        <input type="checkbox" checked={selected.has(clean(name))}
+          onChange={e => onChange(options.filter(option =>
+            option === name ? e.target.checked : selected.has(clean(option))
+          ).join(', '))}/>
+        {name}
+      </label>)}
+    </div>
+  </details>
+}
+
+function Editor({ recipe, newCocktail, names, recipes, run }) {
+  const [card, set] = useState(recipe?.card || { name:'', category:newCocktail ? 'Cocktails' : 'Main dishes', yield:'', tags:'', spirits:'', ingredients:[{amount:'', name:''}], directions:'', notes:'' })
   const [photo, setPhoto] = useState(null)
   const [processing, busy] = useState(false)
   const [error, warn] = useState('')
   const update = (field, value) => set({ ...card, [field]: value })
+  const cocktails = card.category === 'Cocktails'
+  const kind = cocktails ? 'cocktail' : 'recipe'
   const field = (key, label, placeholder, required = false, Tag = 'input') =>
-    <label>{label}<Tag required={required} value={card[key]} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
+    <label>{label}<Tag required={required} value={card[key] ?? ''} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
   function submit(e) {
     e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    const totalMinutes = cocktails ? null : Number(data.get('hours')) * 60 + Number(data.get('minutes'))
+    if (!cocktails && (!Number.isInteger(totalMinutes) || totalMinutes < 1 || totalMinutes > 2147483647)) {
+      const minutes = e.currentTarget.elements.minutes
+      minutes.setCustomValidity('Enter a valid total time of at least one minute.')
+      minutes.reportValidity()
+      minutes.setCustomValidity('')
+      return
+    }
     const ingredients = card.ingredients.map(i => ({ ...i, name:i.name.trim() }))
     if (!card.name.trim() || !card.directions.trim() || ingredients.some(i => !i.name)
       || (card.category === 'Cocktails' && !split(card.spirits).length)) return warn('Fill in the recipe name, ingredients, directions and any spirits.')
     run(async () => {
       const { id } = await api(recipe ? '/' + recipe.id : '', recipe ? 'PUT' : 'POST', {
-        card: { ...card, name:card.name.trim(), ingredients, spirits:card.category === 'Cocktails' ? card.spirits : '' },
+        card: { ...card, totalMinutes, yield: cocktails ? '' : card.yield,
+          name:card.name.trim(), ingredients, spirits:cocktails ? card.spirits : '' },
         photo, revision:recipe?.revision
       })
       return id
     })
   }
   return <form className="paper" onSubmit={submit}>
-    <h1>{recipe ? 'Edit recipe' : 'New recipe'}</h1>
+    <h1>{recipe ? 'Edit' : 'New'} {kind}</h1>
+    {cocktails ? <>
+      {field('name','Cocktail name','Gin fizz',true)}
+      {field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
+      {field('drinkware','Drinkware','Rocks glass, coupe, highball…')}
+      {field('servingStyle','Serving style','On the rocks, up, neat…')}
+    </> : <>
     {field('name','Recipe name','Grandma’s Sunday sauce', true)}
-    <label>Category<select value={card.category} onChange={e => update('category', e.target.value)}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
-    {card.category === 'Cocktails' && field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
-    <div className="pair">{field('prep','Prep time','15 minutes')}{field('yield','Makes','4 servings')}</div>
-    {field('tags','Tags, separated by commas','Holiday, easy, Sylvia')}
+    <label>Category<select value={card.category} onChange={e => update('category', e.target.value)}>{categories.filter(c => c !== 'Cocktails').map(c => <option key={c}>{c}</option>)}</select></label>
+    <fieldset className="duration">
+      <legend>Total time</legend>
+      <div className="pair">
+        <label>Hours<input name="hours" type="number" inputMode="numeric" min="0" placeholder="0"
+          defaultValue={card.totalMinutes ? Math.floor(card.totalMinutes / 60) : ''}/></label>
+        <label>Minutes<input name="minutes" type="number" inputMode="numeric" min="0" max="59" placeholder="0"
+          defaultValue={card.totalMinutes ? card.totalMinutes % 60 : ''}/></label>
+      </div>
+    </fieldset>
+    {field('yield','Makes','4 servings')}
+    </>}
+    <TagPicker cocktails={cocktails} tags={tagsForCategory(recipes, card.category)}
+      value={card.tags} onChange={value => update('tags', value)}/>
     <h2>Ingredients</h2>
-    <p>Keep quantities separate. Use the same names as the family bar for cocktail matches.</p>
-    <datalist id="ingredients">{names.map(n => <option key={n}>{n}</option>)}</datalist>
+    {cocktails && <>
+      <p>Keep quantities separate. Use the same names as the family bar for cocktail matches.</p>
+      <datalist id="ingredients">{names.map(n => <option key={n}>{n}</option>)}</datalist>
+    </>}
     {card.ingredients.map((item,i) => <div className="line" key={i}>
       {['amount','name'].map(k => <input key={k} aria-label={k + ' ' + (i+1)} placeholder={k === 'name' ? 'Ingredient' : 'Amount'}
-        list={k === 'name' ? 'ingredients' : undefined} maxLength={120} required={k === 'name'} value={item[k]}
+        list={cocktails && k === 'name' ? 'ingredients' : undefined} maxLength={120} required={k === 'name'} value={item[k]}
         onChange={e => update('ingredients', card.ingredients.map((row,j) => i === j ? {...row,[k]:e.target.value} : row))}/>)}
       <button type="button" disabled={card.ingredients.length === 1} aria-label="Remove ingredient" onClick={() => update('ingredients',card.ingredients.filter((_,j) => i !== j))}>×</button>
     </div>)}
@@ -147,7 +231,7 @@ function Editor({ recipe, names, run }) {
     }}/></label>
     {photo ? <img src={photo} alt="Preview"/> : photo === null && recipe?.hasPhoto && <Photo recipe={recipe}/>}
     {(photo || (photo === null && recipe?.hasPhoto)) && <button type="button" onClick={() => setPhoto('')}>Remove photo</button>}
-    <p role="alert">{error}</p><button className="primary" disabled={processing}>Save recipe</button>
+    <p role="alert">{error}</p><button className="primary" disabled={processing}>Save {kind}</button>
   </form>
 }
 
@@ -163,8 +247,13 @@ function Detail({ recipe, star, bar, run }) {
   }
   return <article className="paper">
     <small>{c.category}</small><h1>{c.name}</h1>
-    <div className="row">{star(recipe)}{recipe.mine && <a href={'#edit/' + recipe.id}>Edit recipe</a>}</div>
-    <p>{[c.prep && 'Prep · ' + c.prep, c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
+    <div className="row">{star(recipe)}{recipe.mine && <a href={'#edit/' + recipe.id}>Edit {c.category === 'Cocktails' ? 'cocktail' : 'recipe'}</a>}</div>
+    {c.category !== 'Cocktails' && <TotalTime minutes={c.totalMinutes}/>}
+    {c.category === 'Cocktails' && <>
+      {c.drinkware?.trim() && <div><b>Drinkware</b> · {c.drinkware}</div>}
+      {c.servingStyle?.trim() && <div><b>Serving style</b> · {c.servingStyle}</div>}
+    </>}
+    <p>{[c.category !== 'Cocktails' && c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
     {recipe.hasPhoto && <Photo recipe={recipe}/>}
     <form className="checklist" key={recipe.revision}>
     <h2>Ingredients</h2>
@@ -181,24 +270,46 @@ function Detail({ recipe, star, bar, run }) {
   </article>
 }
 
-function Bar({ bar, names, run }) {
-  const stock = (name, enabled) => run(() => api('/bar', 'PUT', { name, enabled }))
+function Bar({ inventory, bar, names, run }) {
+  const stock = (name, category, enabled = true, input) => run(async () => {
+    await api('/bar', 'PUT', { name, category, enabled })
+    if (input) input.value = ''
+  })
+  const suggestions = names.filter(n => !bar.includes(n))
   return <section className="paper">
-    <h2>Family bar</h2>
-    <p>Add spirits, mixers and garnishes. Matches use ingredient names and assume you have enough of each.</p>
-    <form className="row" onSubmit={e => {
-      e.preventDefault()
-      const input = e.target.elements.stock
-      if (input.value.trim()) stock(input.value, true)
-      input.value = ''
-    }}>
-      <input name="stock" list="stockNames" aria-label="Bar ingredient" placeholder="Gin, lime juice…" maxLength={120} required/>
-      <button>Add</button>
-      <datalist id="stockNames">{names.map(n => <option key={n}>{n}</option>)}</datalist>
-    </form>
-    <div className="row">{bar.map(name => <button key={name} aria-label={'Remove ' + name} onClick={() => stock(name,false)}>{name} ×</button>)}</div>
-    {names.some(n => !bar.includes(n)) && <details><summary>Ingredients in our cocktails</summary>
-      <div className="row">{names.filter(n => !bar.includes(n)).map(n => <button key={n} onClick={() => stock(n,true)}>+ {n}</button>)}</div>
+    <h2>Family Bar</h2>
+    <p>Add bottles by brand. A gin brand counts for recipes calling for gin. When a recipe names a brand, only that brand matches.</p>
+    <datalist id="stockNames">{suggestions.map(n => <option key={n}>{n}</option>)}</datalist>
+    <div className="bar-grid">{barCategories.map(category => {
+      const items = inventory.filter(item => item.category === category)
+      const placeholder = liquors.includes(category) ? 'Brand name' : { Liqueurs:'Triple sec', Mixers:'Tonic water', Other:'Lime juice' }[category]
+      return <details className="shelf" key={category} open>
+        <summary>{category} <span>{items.length}</span></summary>
+        <form className="row" onSubmit={e => {
+          e.preventDefault()
+          const input = e.currentTarget.elements.stock
+          if (input.value.trim()) stock(input.value.trim(), category, true, input)
+        }}>
+          <input name="stock" list="stockNames" aria-label={category + ' item'} placeholder={placeholder} maxLength={120} required/>
+          <button aria-label={'Add to ' + category}>Add</button>
+        </form>
+        {items.map(({ name }) => <div className="bottle" key={name}>
+          <span>{name}</span>
+          <select aria-label={'Move ' + name + ' to'} value="" onChange={e => stock(name, e.target.value)}>
+            <option value="" disabled>Move</option>
+            {barCategories.filter(c => c !== category).map(c => <option key={c}>{c}</option>)}
+          </select>
+          <button aria-label={'Remove ' + name} onClick={() => stock(name, category, false)}>×</button>
+        </div>)}
+      </details>
+    })}</div>
+    {suggestions.length > 0 && <details className="bar-suggestions"><summary>Ingredients in our cocktails</summary>
+      {suggestions.map(name => <div className="bottle" key={name}><span>{name}</span>
+        <select aria-label={'Add ' + name + ' to'} value="" onChange={e => stock(name, e.target.value)}>
+          <option value="" disabled>Add to…</option>
+          {barCategories.map(c => <option key={c}>{c}</option>)}
+        </select>
+      </div>)}
     </details>}
   </section>
 }
@@ -248,7 +359,8 @@ function App() {
       setTimeout(() => URL.revokeObjectURL(a.href),60000)
     } catch (e) { warn(e.message) }
   }
-  const { recipes = [], favorites = [], bar = [] } = library || {}
+  const { recipes = [], favorites = [], inventory = [] } = library || {}
+  const bar = availableIngredients(inventory)
   const drinks = recipes.filter(r => r.card.category === 'Cocktails')
   const names = unique(drinks.flatMap(r => r.card.ingredients.map(i => clean(i.name))))
   const cocktails = category === 'Cocktails'
@@ -261,15 +373,17 @@ function App() {
       onClick={() => run(() => api('/' + r.id + '/favorite','PUT',!on))}>{on ? '♥' : '♡'}</button>
   }
   return <main>
-    <header className="row"><a className="brand" href="#"><Seal/>Sylvia’s Recipe Library</a>
+    <header className="row"><a className="brand" href="/cookbook/"><Seal/>Sylvia’s Recipe Library</a>
       <a className="primary" href="#new">+ Add recipe</a>
+      <a className="primary cocktail-link" href="#new-cocktail">+ Add cocktail</a>
       <details><summary>Account</summary><aside>{library?.member}<button onClick={backup}>Download backup</button><button onClick={logout}>Sign out</button></aside></details>
     </header>
     {error && <p className="error" role="alert">{error} <button onClick={() => run()}>Refresh</button></p>}
     {page && <a className="back" href="#">← Collection</a>}
     <fieldset disabled={busy}>
-    {!library ? (busy && 'Opening the cookbook…') : page === 'new' || (page.startsWith('edit/') && recipe?.mine)
-      ? <Editor key={page} recipe={recipe} names={unique([...bar,...names])} run={run}/>
+    {!library ? (busy && 'Opening the cookbook…') : page === 'new' || page === 'new-cocktail' || (page.startsWith('edit/') && recipe?.mine)
+      ? <Editor key={page} recipe={recipe} newCocktail={page === 'new-cocktail'} names={unique([...bar,...names])}
+          recipes={recipes} run={run}/>
       : page ? recipe ? <Detail key={page} recipe={recipe} star={star} bar={bar} run={run}/> : 'Recipe unavailable.'
       : <>
         <div className="hero"><small>From our family kitchen</small><h1>Recipe Catalogue</h1>
@@ -283,7 +397,7 @@ function App() {
           </select>
         </nav>
         {cocktails && <>
-          <Bar bar={bar} names={names} run={run}/>
+          <Bar inventory={inventory} bar={bar} names={names} run={run}/>
           <div className="row"><select aria-label="Spirit" value={spirit} onChange={e => select(e.target.value)}>
             <option value="">All spirits</option>{unique(drinks.flatMap(r => split(r.card.spirits))).map(s => <option key={s}>{s}</option>)}
           </select><label className="check"><input type="checkbox" checked={ready} onChange={e => toggle(e.target.checked)}/>Can make now</label></div>
@@ -292,9 +406,10 @@ function App() {
         <h2>{category || 'The collection'} · {results.length}</h2>
         <div className="grid">{results.map(r => <section className="tile" key={r.id}>
           <a href={'#'+r.id}><Photo recipe={r}/><div><small>{r.card.category}</small><h2>{r.card.name}</h2>
-            {r.card.prep} {r.card.spirits} {r.card.tags}</div></a>{star(r)}
+            {r.card.category !== 'Cocktails' && <TotalTime minutes={r.card.totalMinutes}/>}
+            {r.card.spirits} {r.card.tags}</div></a>{star(r)}
         </section>)}</div>
-        {!results.length && <div className="paper">{recipes.length ? 'No matches. Try a different ingredient or filter.' : 'Your cookbook is ready for its first recipe.'} <a href="#new">Add a recipe</a></div>}
+        {!results.length && <div className="paper">{recipes.length ? 'No matches. Try a different ingredient or filter.' : 'Your cookbook is ready for its first entry.'} {cocktails ? <a href="#new-cocktail">Add a cocktail</a> : <a href="#new">Add a recipe</a>}</div>}
       </>}
     </fieldset>
   </main>

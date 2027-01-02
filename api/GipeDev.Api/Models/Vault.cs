@@ -18,4 +18,6 @@ public class VaultFavorite
 public class BarItem
 {
     public required string Name { get; set; }
+    public string? DisplayName { get; set; }
+    public string? Category { get; set; }
 }
