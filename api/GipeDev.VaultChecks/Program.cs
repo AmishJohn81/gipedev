@@ -33,7 +33,8 @@ foreach (var path in new[] { "", "backup", $"{Guid.NewGuid()}/photo" })
 Login("outsider@example.com");
 Check((await client.GetAsync("")).StatusCode == HttpStatusCode.Unauthorized);
 Login("a@example.com");
-var card = new RecipeCard("Gin fizz","Cocktails","summer","gin",null,null,"Shake","", [new("gin","2 oz")]);
+var card = new RecipeCard("Gin fizz","Cocktails","summer","gin",null,null,"Shake","", [new("gin","2 oz")],
+    "Highball glass", "On the rocks");
 var input = new RecipeInput(card,"data:image/jpeg;base64,/9j/2Q==",null);
 foreach (var invalid in new int?[] { null, 0, -1 })
     Check((await client.PostAsJsonAsync("", input with { Card = card with { Category = "Soups", Yield = "4", TotalMinutes = invalid } })).StatusCode == HttpStatusCode.BadRequest);
@@ -47,10 +48,13 @@ Check(backup.GetProperty("favorites")[0].GetString() == id);
 var savedDrink = backup.GetProperty("recipes")[0].GetProperty("card");
 Check(savedDrink.GetProperty("totalMinutes").ValueKind == JsonValueKind.Null);
 Check(savedDrink.GetProperty("yield").GetString() == "");
+Check(savedDrink.GetProperty("drinkware").GetString() == "Highball glass");
+Check(savedDrink.GetProperty("servingStyle").GetString() == "On the rocks");
 Check(backup.GetProperty("recipes")[0].GetProperty("photo").GetString() == input.Photo);
 var library = await client.GetFromJsonAsync<JsonElement>("");
 var revision = library.GetProperty("recipes")[0].GetProperty("revision").GetGuid();
-(await client.PutAsJsonAsync(id,input with { Revision=revision, Photo=null })).EnsureSuccessStatusCode();
+(await client.PutAsJsonAsync(id,input with { Revision=revision, Photo=null,
+    Card = card with { Drinkware = "Coupe", ServingStyle = "Up" } })).EnsureSuccessStatusCode();
 Check((await client.PutAsJsonAsync(id,input with { Revision=revision })).StatusCode == HttpStatusCode.Conflict);
 Login("b@example.com");
 library = await client.GetFromJsonAsync<JsonElement>("");
@@ -58,6 +62,9 @@ Check(library.GetProperty("favorites").GetArrayLength() == 0);
 Check(library.GetProperty("bar")[0].GetString() == "gin");
 Check((await client.PutAsJsonAsync(id,input)).StatusCode == HttpStatusCode.NotFound);
 var current = library.GetProperty("recipes")[0].GetProperty("revision").GetGuid();
+var editedDrink = library.GetProperty("recipes")[0].GetProperty("card");
+Check(editedDrink.GetProperty("drinkware").GetString() == "Coupe");
+Check(editedDrink.GetProperty("servingStyle").GetString() == "Up");
 var deleteUrl = $"{id}?revision={current}";
 Check((await client.DeleteAsync(deleteUrl)).StatusCode == HttpStatusCode.NotFound);
 Login("a@example.com");

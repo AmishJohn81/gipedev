@@ -160,7 +160,7 @@ function Editor({ recipe, newCocktail, names, recipes, run }) {
   const cocktails = card.category === 'Cocktails'
   const kind = cocktails ? 'cocktail' : 'recipe'
   const field = (key, label, placeholder, required = false, Tag = 'input') =>
-    <label>{label}<Tag required={required} value={card[key]} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
+    <label>{label}<Tag required={required} value={card[key] ?? ''} placeholder={placeholder} onChange={e => update(key, e.target.value)}/></label>
   function submit(e) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
@@ -189,6 +189,8 @@ function Editor({ recipe, newCocktail, names, recipes, run }) {
     {cocktails ? <>
       {field('name','Cocktail name','Gin fizz',true)}
       {field('spirits','Spirits, separated by commas','Gin, vodka or spirit-free',true)}
+      {field('drinkware','Drinkware','Rocks glass, coupe, highball…')}
+      {field('servingStyle','Serving style','On the rocks, up, neat…')}
     </> : <>
     {field('name','Recipe name','Grandma’s Sunday sauce', true)}
     <label>Category<select value={card.category} onChange={e => update('category', e.target.value)}>{categories.filter(c => c !== 'Cocktails').map(c => <option key={c}>{c}</option>)}</select></label>
@@ -247,6 +249,10 @@ function Detail({ recipe, star, bar, run }) {
     <small>{c.category}</small><h1>{c.name}</h1>
     <div className="row">{star(recipe)}{recipe.mine && <a href={'#edit/' + recipe.id}>Edit {c.category === 'Cocktails' ? 'cocktail' : 'recipe'}</a>}</div>
     {c.category !== 'Cocktails' && <TotalTime minutes={c.totalMinutes}/>}
+    {c.category === 'Cocktails' && <>
+      {c.drinkware?.trim() && <div><b>Drinkware</b> · {c.drinkware}</div>}
+      {c.servingStyle?.trim() && <div><b>Serving style</b> · {c.servingStyle}</div>}
+    </>}
     <p>{[c.category !== 'Cocktails' && c.yield && 'Makes · ' + c.yield, c.spirits, c.tags].filter(Boolean).join('  /  ')}</p>
     {recipe.hasPhoto && <Photo recipe={recipe}/>}
     <form className="checklist" key={recipe.revision}>
